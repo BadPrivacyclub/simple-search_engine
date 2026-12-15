@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use rayon::prelude::*;
 
-use crate::content::{select_files, size_limit};
+use crate::content::{own_dirs, select_files, size_limit};
 use crate::extract::extract;
 use crate::vectors::{FileMeta, LocalBackend, Ranked, Span, VectorBackend};
 use crate::{ContentIndex, ContentOptions, Index};
@@ -279,13 +279,7 @@ impl SemanticIndex {
         embedder: &mut dyn Embedder,
     ) -> Result<SemanticStats, String> {
         fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
-        let own = {
-            let dir = fs::canonicalize(&self.dir).map_err(|e| e.to_string())?;
-            format!(
-                "{}\\",
-                crate::update::normalize(&dir.to_string_lossy()).to_lowercase()
-            )
-        };
+        let own = own_dirs(&self.dir);
         let mut opts = opts.clone();
         opts.ocr_dir = None;
         let candidates: Vec<_> = select_files(names, &opts, &own);

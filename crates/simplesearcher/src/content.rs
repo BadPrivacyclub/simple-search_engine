@@ -141,11 +141,11 @@ struct Filter<'a> {
     docs: HashSet<&'a str>,
     images: HashSet<&'a str>,
     roots: Vec<String>,
-    own_dir: String,
+    own_dirs: Vec<String>,
 }
 
 impl<'a> Filter<'a> {
-    fn new(opts: &'a ContentOptions, own_dir: String) -> Self {
+    fn new(opts: &'a ContentOptions, own_dirs: Vec<String>) -> Self {
         let set = |v: &'a [String]| v.iter().map(String::as_str).collect();
         Self {
             opts,
@@ -157,7 +157,7 @@ impl<'a> Filter<'a> {
                 .iter()
                 .map(|r| format!("{}\\", r.trim_end_matches('\\')))
                 .collect(),
-            own_dir,
+            own_dirs,
         }
     }
 
@@ -182,7 +182,7 @@ impl<'a> Filter<'a> {
 
     /// `key` это путь файла в нижнем регистре.
     fn accepts(&self, key: &str, size: u64) -> bool {
-        if size == 0 || (!self.own_dir.is_empty() && key.starts_with(&self.own_dir)) {
+        if size == 0 || self.own_dirs.iter().any(|d| key.starts_with(d.as_str())) {
             return false;
         }
         let size_ok = match self.format_of(key) {
@@ -207,14 +207,32 @@ impl<'a> Filter<'a> {
     }
 }
 
+/// Префиксы пути каталога индекса в нижнем регистре: абсолютный путь как задан и
+/// канонический. Нужны обе формы: путь может быть записан короткими именами 8.3
+/// (`C:\Users\RUNNER~1\...`), а канонический путь всегда длинный.
+pub(crate) fn own_dirs(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for path in [std::path::absolute(dir).ok(), fs::canonicalize(dir).ok()]
+        .into_iter()
+        .flatten()
+    {
+        let lower = crate::update::normalize(&path.to_string_lossy()).to_lowercase();
+        let prefix = format!("{}\\", lower.trim_end_matches('\\'));
+        if !out.contains(&prefix) {
+            out.push(prefix);
+        }
+    }
+    out
+}
+
 /// Файлы индекса имен, подходящие под правила `opts`, с их форматом. Изображения
 /// не возвращаются, если у `opts` не задан `ocr_dir`.
 pub(crate) fn select_files(
     names: &Index,
     opts: &ContentOptions,
-    own_dir: &str,
+    own_dirs: &[String],
 ) -> Vec<(String, Hit, Format)> {
-    let filter = Filter::new(opts, own_dir.to_string());
+    let filter = Filter::new(opts, own_dirs.to_vec());
     names
         .files_under(&opts.roots)
         .into_iter()
@@ -324,12 +342,6 @@ impl ContentIndex {
         self.reader.searcher().num_docs()
     }
 
-    pub(crate) fn own_dir(&self) -> Result<String, ContentError> {
-        let dir = fs::canonicalize(&self.dir)?;
-        let dir = crate::update::normalize(&dir.to_string_lossy()).to_lowercase();
-        Ok(format!("{dir}\\"))
-    }
-
     /// Полная сверка с индексом имен: добавляет новые и измененные файлы (по размеру
     /// и времени), удаляет исчезнувшие. Работает порциями, после каждой порции состояние
     /// сохраняется, прерванный запуск можно продолжить.
@@ -338,7 +350,7 @@ impl ContentIndex {
         names: &Index,
         opts: &ContentOptions,
     ) -> Result<ContentStats, ContentError> {
-        let filter = Filter::new(opts, self.own_dir()?);
+        let filter = Filter::new(opts, own_dirs(&self.dir));
         let candidates: Vec<(String, Hit)> = names
             .files_under(&opts.roots)
             .into_iter()
@@ -389,7 +401,7 @@ impl ContentIndex {
         paths: &[String],
         opts: &ContentOptions,
     ) -> Result<ContentStats, ContentError> {
-        let filter = Filter::new(opts, self.own_dir()?);
+        let filter = Filter::new(opts, own_dirs(&self.dir));
         let mut changed: HashMap<String, Hit> = HashMap::new();
         let mut dirs = Vec::new();
         let mut missing = Vec::new();
@@ -464,7 +476,7 @@ impl ContentIndex {
         heap: usize,
         persist: bool,
     ) -> Result<ContentStats, ContentError> {
-        let filter = Filter::new(opts, String::new());
+        let filter = Filter::new(opts, Vec::new());
         let mut stats = ContentStats {
             deleted: gone.len(),
             ..Default::default()
@@ -546,6 +558,9 @@ impl ContentIndex {
             }
         }
         writer.commit().map_err(tv)?;
+        // Слияние сегментов идет в фоне. Ожидание гарантирует, что после возврата
+        // индекс больше не пишет на диск и каталог можно копировать или удалять.
+        writer.wait_merging_threads().map_err(tv)?;
         self.reader.reload().map_err(tv)?;
         Ok(stats)
     }
@@ -623,7 +638,7 @@ impl ContentIndex {
                     ocr_dir: Some(PathBuf::new()),
                     ..ContentOptions::default()
                 };
-                Filter::new(&defaults, String::new())
+                Filter::new(&defaults, Vec::new())
                     .format_of(&path.to_lowercase())
                     .and_then(|f| extract(Path::new(path), f, u64::MAX >> 1))
             }
@@ -683,7 +698,7 @@ impl ContentIndex {
             ocr_dir: Some(PathBuf::new()),
             ..ContentOptions::default()
         };
-        let filter = Filter::new(&defaults, String::new());
+        let filter = Filter::new(&defaults, Vec::new());
         let mut hits = Vec::with_capacity(top.len());
         for (score, addr) in top {
             let doc: TantivyDocument = searcher.doc(addr).map_err(tv)?;

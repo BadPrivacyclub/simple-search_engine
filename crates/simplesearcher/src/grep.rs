@@ -66,7 +66,7 @@ pub fn grep(names: &Index, pattern: &str, opts: &GrepOptions) -> Result<Vec<Grep
         .case_insensitive(opts.ignore_case)
         .build()
         .map_err(|e| e.to_string())?;
-    let files = select_files(names, &opts.content, "");
+    let files = select_files(names, &opts.content, &[]);
     let found = AtomicUsize::new(0);
     let limit = opts.limit.max(1);
 
