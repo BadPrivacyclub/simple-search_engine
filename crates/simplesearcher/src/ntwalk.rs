@@ -100,8 +100,10 @@ pub(crate) fn read_level(path: &Path) -> Option<(Batch, Vec<PathBuf>)> {
             let attributes = u32_at(&buf, pos + 56);
             let name_len = u32_at(&buf, pos + 60) as usize;
             let units = buf[pos + 68..pos + 68 + name_len]
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]));
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c));
             let is_dir = attributes & ATTR_DIRECTORY != 0;
             let size = if is_dir { 0 } else { end_of_file.max(0) as u64 };
             if let Some(entry) = batch.push_utf16(units, is_dir, size, mtime) {
