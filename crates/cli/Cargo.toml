@@ -1,0 +1,13 @@
+[package]
+name = "ss"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+simplesearcher = { path = "../simplesearcher", features = ["semantic", "qdrant", "seekstorm"] }
+clap = { version = "4", features = ["derive"] }
+
+[features]
+# Эмбеддинги на видеокарте через DirectML
+directml = ["simplesearcher/directml"]

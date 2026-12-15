@@ -1,0 +1,15 @@
+# Настройки cargo audit. Уязвимости не игнорируются. Здесь только предупреждения
+# о неподдерживаемых крейтах, которые приходят транзитивно и не заменяются без
+# замены зависимости верхнего уровня.
+
+[advisories]
+ignore = [
+    # chrono, через pdf_oxide
+    "RUSTSEC-2026-0543",
+    # ttf-parser, через pdf_oxide
+    "RUSTSEC-2026-0192",
+    # number_prefix, через indicatif (tokenizers, hf-hub)
+    "RUSTSEC-2025-0119",
+    # paste (proc-macro), через tokenizers и rav1e
+    "RUSTSEC-2024-0436",
+]

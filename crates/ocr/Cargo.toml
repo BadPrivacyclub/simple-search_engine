@@ -1,0 +1,9 @@
+[package]
+name = "ss-ocr"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+oneocr-rs = "0.3.2"
+serde_json = "1"

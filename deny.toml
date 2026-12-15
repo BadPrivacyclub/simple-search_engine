@@ -1,0 +1,49 @@
+# Политика зависимостей для cargo deny. Проверка: cargo deny check
+
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+all-features = true
+
+[advisories]
+# Уязвимости всегда приводят к ошибке. Неподдерживаемые транзитивные крейты
+# cargo deny не считает ошибкой, их перечень с причинами лежит в .cargo/audit.toml.
+
+[licenses]
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "BSL-1.0",
+    "Unlicense",
+    "0BSD",
+    "CDLA-Permissive-2.0",
+    # Пофайловый копилефт: обязательства касаются только измененных файлов самих
+    # крейтов (colored, option-ext), которые используются без изменений.
+    "MPL-2.0",
+]
+confidence-threshold = 0.9
+
+# В манифесте model2vec-rs нет поля license. Лицензия MIT распознается по файлу
+# LICENSE в пакете, поэтому остается только предупреждение no-license-field.
+
+[licenses.private]
+# Крейты проекта помечены publish = false, лицензия для них пока не выбрана.
+ignore = true
+
+[bans]
+# Несколько версий одного крейта неизбежны в таком дереве, это предупреждение, а не ошибка.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -1,0 +1,64 @@
+[package]
+name = "simplesearcher"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+description = "Fast file search engine for Windows: NTFS MFT and USN journal name index, full-text and semantic search"
+license = "MIT"
+repository = "https://github.com/BadPrivacyclub/simple-search_engine"
+readme = "../../README.md"
+keywords = ["search", "ntfs", "mft", "windows", "full-text"]
+categories = ["filesystem", "text-processing", "os::windows-apis"]
+
+[package.metadata.docs.rs]
+default-target = "x86_64-pc-windows-msvc"
+targets = ["x86_64-pc-windows-msvc"]
+
+[features]
+default = ["content"]
+# Индекс содержимого (tantivy), извлечение текста из PDF и Office, OCR, grep.
+content = ["dep:tantivy", "dep:pdf_oxide", "dep:office_oxide", "dep:serde_json", "dep:regex", "dep:memchr"]
+# Поиск по смыслу: эмбеддинги fastembed и встроенное хранилище векторов.
+semantic = ["content", "dep:fastembed"]
+# Хранилище векторов на сервере Qdrant (или совместимом по REST API).
+qdrant = ["semantic", "dep:ureq"]
+# Хранилище векторов на встроенном движке SeekStorm. См. README о линковке.
+seekstorm = ["semantic", "dep:seekstorm", "dep:tokio"]
+# Эмбеддинги на видеокарте через DirectML.
+directml = ["semantic", "fastembed/directml", "dep:ort"]
+
+[dependencies]
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+thiserror = "2"
+ntfs-reader = "0.6"
+notify = "9"
+memmap2 = "0.9"
+bumpalo = "3"
+tantivy = { version = "0.27", optional = true }
+pdf_oxide = { version = "0.3", optional = true }
+office_oxide = { version = "0.1", optional = true }
+serde_json = { version = "1", optional = true }
+regex = { version = "1", optional = true }
+memchr = { version = "2", optional = true }
+fastembed = { version = "7.8.2", optional = true }
+seekstorm = { version = "5.4", default-features = false, optional = true }
+tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+ureq = { version = "3", default-features = false, features = ["json"], optional = true }
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false }
+
+[dev-dependencies]
+zip = { version = "9", default-features = false }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+    "Wdk_Storage_FileSystem",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+]
