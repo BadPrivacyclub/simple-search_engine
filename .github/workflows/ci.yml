@@ -71,7 +71,24 @@ jobs:
         with:
           tool: cargo-nextest,cargo-llvm-cov
       # Тесты, которым нужны права администратора или внешний сервер, помечены #[ignore].
-      - run: cargo llvm-cov nextest --workspace --lcov --output-path lcov.info
+      - run: cargo llvm-cov nextest --workspace --profile ci --lcov --output-path lcov.info
+      # Turns every failed test from the JUnit report into a public check annotation,
+      # so failures are readable without downloading the job log.
+      - name: Report failed tests
+        if: failure()
+        shell: pwsh
+        run: |
+          $reports = Get-ChildItem target -Recurse -Filter junit.xml -ErrorAction SilentlyContinue
+          foreach ($report in $reports) {
+            $xml = [xml](Get-Content $report.FullName -Raw)
+            foreach ($case in $xml.SelectNodes('//testcase[failure or error]')) {
+              $node = $case.SelectSingleNode('failure|error')
+              $text = ($node.InnerText + "`n" + $case.'system-err' + "`n" + $case.'system-out')
+              $text = $text.Substring(0, [math]::Min(4000, $text.Length))
+              $text = $text.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error title=$($case.classname) $($case.name)::$text"
+            }
+          }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: coverage
