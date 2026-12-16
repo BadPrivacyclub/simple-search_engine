@@ -46,6 +46,8 @@ fn finds_text_skips_binary_and_unlisted_extensions() {
     let ru = content.search("лисица", 10).unwrap();
     assert_eq!(ru.len(), 1);
     assert!(content.search("abc", 10).unwrap().is_empty());
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -73,6 +75,8 @@ fn update_is_incremental() {
     assert!(content.search("fox", 10).unwrap().is_empty());
     assert_eq!(content.search("different", 10).unwrap().len(), 1);
     assert!(content.search("лисица", 10).unwrap().is_empty());
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -116,6 +120,8 @@ fn sync_paths_follows_file_changes() {
     let s = touch(&mut names, &content, &[&fresh]);
     assert_eq!(s.deleted, 1);
     assert!(content.search("giraffe", 10).unwrap().is_empty());
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -138,6 +144,8 @@ fn sync_paths_handles_directory_rename_and_delete() {
     touch(&mut names, &content, &[&new]);
     assert!(content.search("fox", 10).unwrap().is_empty());
     assert!(content.search("лисица", 10).unwrap().is_empty());
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -152,6 +160,8 @@ fn sync_paths_drops_file_that_no_longer_qualifies() {
     let s = touch(&mut names, &content, &[&alpha]);
     assert_eq!(s.deleted, 1);
     assert!(content.search("fox", 10).unwrap().is_empty());
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -211,6 +221,8 @@ fn size_and_date_filters_use_fast_fields() {
         content.search_filtered("fox", 10, &recent).unwrap().len(),
         2
     );
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -223,5 +235,7 @@ fn roots_limit_what_is_indexed() {
     o.roots = vec![root.join("nothing").to_string_lossy().to_lowercase()];
     let stats = content.update(&names, &o).unwrap();
     assert_eq!(stats.added, 0);
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }

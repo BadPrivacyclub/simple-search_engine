@@ -108,5 +108,7 @@ fn pdf_and_docx_text_is_searchable() {
     let hits = content.search("жирафов", 5).unwrap();
     assert_eq!(hits.len(), 1);
     assert!(hits[0].path.ends_with("letter.docx"));
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }

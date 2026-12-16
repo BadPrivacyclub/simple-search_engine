@@ -140,5 +140,7 @@ fn hybrid_combines_text_and_meaning() {
     let hits = hybrid_search(&content, &sem, &mut emb, "машина", 5).unwrap();
     assert!(hits[0].path.ends_with("cars.txt"));
     assert!(!hits[0].in_text && hits[0].in_semantic);
+    // Release the memory-mapped index files before deleting the directory.
+    drop(content);
     fs::remove_dir_all(root).unwrap();
 }
