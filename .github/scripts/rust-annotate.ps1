@@ -1,6 +1,7 @@
 # Runs a cargo command and turns compiler and clippy diagnostics into check annotations,
 # so errors are readable through the public API without the job log.
-# Usage: rust-annotate.ps1 cargo clippy --message-format=short ...
+# Usage: rust-annotate.ps1 cargo clippy --message-format=short ... '--' -D warnings
+# The double dash is quoted: PowerShell consumes a bare -- as its own end of parameters.
 # The runner starts pwsh with ErrorActionPreference set to Stop, which would end the script
 # at the first line cargo writes to stderr.
 $ErrorActionPreference = 'Continue'
