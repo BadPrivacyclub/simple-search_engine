@@ -18,4 +18,12 @@ foreach ($line in $output) {
         Write-Output "::$kind file=$($Matches.file),line=$($Matches.line),col=$($Matches.col)::$($Matches.msg)"
     }
 }
+if ($code -ne 0) {
+    # The tail of the output always becomes one annotation, whatever the error looks like.
+    $tail = ($output | Select-Object -Last 60 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }
+        }) -join "`n"
+    $tail = $tail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+    Write-Output "::error title=cargo output (exit code $code)::$tail"
+}
 exit $code
