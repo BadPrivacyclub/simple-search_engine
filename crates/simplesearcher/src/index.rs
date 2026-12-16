@@ -128,6 +128,7 @@ impl Index {
                 is_dir: false,
                 size: e.size,
                 mtime: e.mtime,
+                score: 0.0,
             })
             .collect()
     }

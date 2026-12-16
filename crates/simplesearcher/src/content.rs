@@ -420,6 +420,7 @@ impl ContentIndex {
                             is_dir: false,
                             size,
                             mtime,
+                            score: 0.0,
                         };
                         changed.insert(key, hit);
                     } else if known(&key) {

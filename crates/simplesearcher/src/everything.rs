@@ -139,6 +139,7 @@ impl Everything {
                     is_dir: (api.is_folder)(i) != 0,
                     size: size.max(0) as u64,
                     mtime: ticks / 10_000_000 - FILETIME_TO_UNIX_SECS,
+                    score: 0.0,
                 });
             }
             Ok(hits)
