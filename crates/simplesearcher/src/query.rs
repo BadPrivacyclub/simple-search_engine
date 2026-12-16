@@ -102,11 +102,8 @@ pub(crate) fn name_score(tokens: &[String], phrase: &str, name: &str) -> f32 {
 
 fn path_penalty(dir: &str) -> f32 {
     let depth = dir.bytes().filter(|&b| b == b'\\').count().min(20) as f32;
-    let noisy = if NOISY_DIRS.iter().any(|n| dir.contains(n)) {
-        15.0
-    } else {
-        0.0
-    };
+    // Every marker counts: a cache folder inside AppData is noisier than AppData alone.
+    let noisy = NOISY_DIRS.iter().filter(|n| dir.contains(*n)).count() as f32 * 15.0;
     depth * 0.5 + noisy
 }
 
