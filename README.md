@@ -25,9 +25,9 @@ The crate targets **Windows only**. Building it for another OS fails with a clea
 
 ```toml
 [dependencies]
-simplesearcher = "0.1"
+simplesearcher = "0.2"
 # or, with semantic search:
-simplesearcher = { version = "0.1", features = ["semantic"] }
+simplesearcher = { version = "0.2", features = ["semantic"] }
 ```
 
 Minimum supported Rust version: 1.91.
@@ -79,6 +79,46 @@ loop {
 
 For volumes without a USN journal (network shares, non-NTFS drives) use `FsWatcher`, which is
 built on `ReadDirectoryChangesW`.
+
+### Ranking, history and visibility
+
+Results are ordered by relevance: whole-name and word-start matches first, then shorter
+names and shallower paths. An open history raises what a person opens often, and a filter
+keeps only what the asking user may see.
+
+```rust,no_run
+use std::path::Path;
+use simplesearcher::{AccessChecker, History, Index, Query};
+
+let index = Index::load(Path::new("index.bin")).unwrap();
+let mut history = History::load(Path::new("history.bin"));
+let checker = AccessChecker::current_user().unwrap();
+
+let hits = index.search_where(&Query::new("report"), Some(&history), |hit| {
+    checker.can_see(&hit.path)
+});
+if let Some(first) = hits.first() {
+    history.record_open(&first.path);
+    history.save(Path::new("history.bin")).unwrap();
+}
+```
+
+A service that serves several users builds the checker with `AccessChecker::current_thread()`
+while impersonating the client of its named pipe.
+
+### Applications and recent files
+
+```rust,no_run
+use simplesearcher::{installed_apps, recent_files, search_apps};
+
+let apps = installed_apps(); // Start menu shortcuts with folders and Store apps
+for (app, _score) in search_apps(&apps, "paint", None, 5) {
+    println!("{} [{}] -> {}", app.name, app.folder, app.target);
+}
+for item in recent_files(20) {
+    println!("{} (exists: {})", item.path, item.exists);
+}
+```
 
 ### Full-text search (`content`)
 
