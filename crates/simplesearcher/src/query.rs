@@ -108,7 +108,12 @@ pub(crate) fn name_score(tokens: &[String], phrase: &str, name: &str) -> f32 {
 const NOISY_AGE: i64 = 30 * 24 * 60 * 60;
 
 fn noisy_markers(dir: &str) -> usize {
-    NOISY_DIRS.iter().filter(|n| dir.contains(*n)).count()
+    // Directories are kept without the closing backslash, so `...\appdata` itself
+    // matches the marker by its end.
+    NOISY_DIRS
+        .iter()
+        .filter(|n| dir.contains(*n) || dir.ends_with(&n[..n.len() - 1]))
+        .count()
 }
 
 /// Modification time made older by a month per noisy marker of the lowercase

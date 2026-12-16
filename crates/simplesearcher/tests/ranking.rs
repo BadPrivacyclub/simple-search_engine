@@ -148,6 +148,11 @@ fn newest_order_and_empty_query() {
         middle < hidden && middle < dotfile,
         "tool state counts as older"
     );
+    let all = index.search(&query);
+    assert!(
+        position(&all, "annual_report_2024.txt") < position(&all, r"node_modules\pkg"),
+        "a folder directly inside node_modules is noisy too: {all:?}"
+    );
     assert!(
         middle < noisy,
         "a fresh file in node_modules counts as older"
