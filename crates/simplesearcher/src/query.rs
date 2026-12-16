@@ -111,17 +111,26 @@ fn noisy_markers(dir: &str) -> usize {
     NOISY_DIRS.iter().filter(|n| dir.contains(*n)).count()
 }
 
-/// Modification time made older by a month per noisy marker in the lowercase directory.
-fn recency(mtime: i64, dir: &str) -> i64 {
-    mtime.saturating_sub(noisy_markers(dir) as i64 * NOISY_AGE)
+/// Modification time made older by a month per noisy marker of the lowercase
+/// directory. Hidden folders such as `.cargo` and dot files count as one more marker
+/// each: tools keep their state there and touch it all the time.
+fn recency(mtime: i64, dir: &str, name: &str) -> i64 {
+    let markers =
+        noisy_markers(dir) + usize::from(dir.contains("\\.")) + usize::from(name.starts_with('.'));
+    mtime.saturating_sub(markers as i64 * NOISY_AGE)
 }
 
 impl Hit {
     /// Sort key of `Order::Newest`, higher is newer. Lets callers merge the results
     /// of several newest-first searches in the same order.
     pub fn recency(&self) -> i64 {
-        // Markers end with a backslash, so the full path matches like its directory.
-        recency(self.mtime, &self.path.to_lowercase())
+        let path = self.path.to_lowercase();
+        // The index keeps directories without the closing backslash.
+        let (dir, name) = match path.rfind('\\') {
+            Some(end) => (&path[..end], &path[end + 1..]),
+            None => ("", path.as_str()),
+        };
+        recency(self.mtime, dir, name)
     }
 }
 
@@ -192,7 +201,7 @@ impl Query {
     /// the precision of f32.
     fn rank_key(&self, index: &Index, e: &Entry, history: Option<&History>) -> f64 {
         match self.order {
-            Order::Newest => recency(e.mtime, index.dir_lower(e)) as f64,
+            Order::Newest => recency(e.mtime, index.dir_lower(e), index.name_lower(e)) as f64,
             _ => f64::from(self.relevance(index, e, history)),
         }
     }

@@ -109,6 +109,9 @@ fn index_order_limit_and_filter() {
 #[test]
 fn newest_order_and_empty_query() {
     let root = fixture("newest");
+    fs::create_dir_all(root.join(".tool")).unwrap();
+    fs::write(root.join(r".tool\state.txt"), "x").unwrap();
+    fs::write(root.join(".settings"), "x").unwrap();
     let now = SystemTime::now();
     let age = |days: u64| now - std::time::Duration::from_secs(days * 86_400);
     for (file, days) in [
@@ -130,7 +133,7 @@ fn newest_order_and_empty_query() {
     let files = index.search_where(&query, None, |h| !h.is_dir);
     assert_eq!(
         files.len(),
-        6,
+        8,
         "an empty query matches everything: {files:?}"
     );
     assert!(files.iter().all(|h| h.score == 0.0));
@@ -138,7 +141,13 @@ fn newest_order_and_empty_query() {
     let newest = position(&files, "reportage.md");
     let middle = position(&files, "annual_report_2024.txt");
     let noisy = position(&files, r"node_modules\pkg\report.txt");
+    let hidden = position(&files, r".tool\state.txt");
+    let dotfile = position(&files, r"\.settings");
     assert!(newest < middle, "{files:?}");
+    assert!(
+        middle < hidden && middle < dotfile,
+        "tool state counts as older"
+    );
     assert!(
         middle < noisy,
         "a fresh file in node_modules counts as older"
