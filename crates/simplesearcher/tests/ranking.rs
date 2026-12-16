@@ -134,6 +134,7 @@ fn newest_order_and_empty_query() {
         "an empty query matches everything: {files:?}"
     );
     assert!(files.iter().all(|h| h.score == 0.0));
+    assert!(files.windows(2).all(|w| w[0].recency() >= w[1].recency()));
     let newest = position(&files, "reportage.md");
     let middle = position(&files, "annual_report_2024.txt");
     let noisy = position(&files, r"node_modules\pkg\report.txt");

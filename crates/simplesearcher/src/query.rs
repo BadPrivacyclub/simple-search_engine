@@ -111,6 +111,20 @@ fn noisy_markers(dir: &str) -> usize {
     NOISY_DIRS.iter().filter(|n| dir.contains(*n)).count()
 }
 
+/// Modification time made older by a month per noisy marker in the lowercase directory.
+fn recency(mtime: i64, dir: &str) -> i64 {
+    mtime.saturating_sub(noisy_markers(dir) as i64 * NOISY_AGE)
+}
+
+impl Hit {
+    /// Sort key of `Order::Newest`, higher is newer. Lets callers merge the results
+    /// of several newest-first searches in the same order.
+    pub fn recency(&self) -> i64 {
+        // Markers end with a backslash, so the full path matches like its directory.
+        recency(self.mtime, &self.path.to_lowercase())
+    }
+}
+
 fn path_penalty(dir: &str) -> f32 {
     let depth = dir.bytes().filter(|&b| b == b'\\').count().min(20) as f32;
     // Every marker counts: a cache folder inside AppData is noisier than AppData alone.
@@ -178,10 +192,7 @@ impl Query {
     /// the precision of f32.
     fn rank_key(&self, index: &Index, e: &Entry, history: Option<&History>) -> f64 {
         match self.order {
-            Order::Newest => {
-                let noisy = noisy_markers(index.dir_lower(e)) as i64;
-                e.mtime.saturating_sub(noisy * NOISY_AGE) as f64
-            }
+            Order::Newest => recency(e.mtime, index.dir_lower(e)) as f64,
             _ => f64::from(self.relevance(index, e, history)),
         }
     }
