@@ -30,6 +30,10 @@ pub enum Order {
     Relevance,
     /// Index order. Stops at the limit, the cheapest mode for very broad queries.
     Index,
+    /// Most recently modified first. Entries in noisy folders count as older by a month
+    /// per marker, so caches do not push documents out. An empty query matches every
+    /// entry in this order.
+    Newest,
 }
 
 /// Запрос: все слова должны входить в имя (без учета регистра).
@@ -50,7 +54,7 @@ pub struct Hit {
     pub is_dir: bool,
     pub size: u64,
     pub mtime: i64,
-    /// Relevance score, higher is better. Zero for `Order::Index`.
+    /// Relevance score, higher is better. Zero for `Order::Index` and `Order::Newest`.
     pub score: f32,
 }
 
@@ -100,14 +104,21 @@ pub(crate) fn name_score(tokens: &[String], phrase: &str, name: &str) -> f32 {
     score
 }
 
+/// Age in seconds added to an entry per noisy marker in `Order::Newest`.
+const NOISY_AGE: i64 = 30 * 24 * 60 * 60;
+
+fn noisy_markers(dir: &str) -> usize {
+    NOISY_DIRS.iter().filter(|n| dir.contains(*n)).count()
+}
+
 fn path_penalty(dir: &str) -> f32 {
     let depth = dir.bytes().filter(|&b| b == b'\\').count().min(20) as f32;
     // Every marker counts: a cache folder inside AppData is noisier than AppData alone.
-    let noisy = NOISY_DIRS.iter().filter(|n| dir.contains(*n)).count() as f32 * 15.0;
+    let noisy = noisy_markers(dir) as f32 * 15.0;
     depth * 0.5 + noisy
 }
 
-fn by_score_desc(a: &(f32, u32), b: &(f32, u32)) -> Ordering {
+fn by_score_desc(a: &(f64, u32), b: &(f64, u32)) -> Ordering {
     b.0.total_cmp(&a.0).then(a.1.cmp(&b.1))
 }
 
@@ -162,6 +173,18 @@ impl Query {
         }
         score
     }
+
+    /// Sort key of `search_ranked`, higher first. Kept in f64: Unix seconds do not fit
+    /// the precision of f32.
+    fn rank_key(&self, index: &Index, e: &Entry, history: Option<&History>) -> f64 {
+        match self.order {
+            Order::Newest => {
+                let noisy = noisy_markers(index.dir_lower(e)) as i64;
+                e.mtime.saturating_sub(noisy * NOISY_AGE) as f64
+            }
+            _ => f64::from(self.relevance(index, e, history)),
+        }
+    }
 }
 
 impl Index {
@@ -190,12 +213,13 @@ impl Index {
         history: Option<&History>,
         keep: impl Fn(&Hit) -> bool,
     ) -> Vec<Hit> {
-        if query.tokens.is_empty() || query.limit == 0 {
+        let everything_allowed = query.order == Order::Newest;
+        if (query.tokens.is_empty() && !everything_allowed) || query.limit == 0 {
             return Vec::new();
         }
         match query.order {
             Order::Index => self.search_in_order(query, keep),
-            Order::Relevance => self.search_ranked(query, history, keep),
+            Order::Relevance | Order::Newest => self.search_ranked(query, history, keep),
         }
     }
 
@@ -237,13 +261,14 @@ impl Index {
         history: Option<&History>,
         keep: impl Fn(&Hit) -> bool,
     ) -> Vec<Hit> {
-        let mut scored: Vec<(f32, u32)> = self
+        let mut scored: Vec<(f64, u32)> = self
             .entries()
             .par_iter()
             .enumerate()
             .filter(|(_, e)| query.matches(self, e))
-            .map(|(id, e)| (query.relevance(self, e, history), id as u32))
+            .map(|(id, e)| (query.rank_key(self, e, history), id as u32))
             .collect();
+        let relevance = query.order == Order::Relevance;
 
         let mut found = Vec::new();
         let mut start = 0;
@@ -255,8 +280,8 @@ impl Index {
                 rest.select_nth_unstable_by(take - 1, by_score_desc);
             }
             rest[..take].sort_unstable_by(by_score_desc);
-            for &(score, id) in &rest[..take] {
-                let hit = self.hit(id, score);
+            for &(key, id) in &rest[..take] {
+                let hit = self.hit(id, if relevance { key as f32 } else { 0.0 });
                 if keep(&hit) {
                     found.push(hit);
                     if found.len() >= query.limit {

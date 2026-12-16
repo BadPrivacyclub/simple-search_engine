@@ -107,6 +107,50 @@ fn index_order_limit_and_filter() {
 }
 
 #[test]
+fn newest_order_and_empty_query() {
+    let root = fixture("newest");
+    let now = SystemTime::now();
+    let age = |days: u64| now - std::time::Duration::from_secs(days * 86_400);
+    for (file, days) in [
+        ("report.txt", 3),
+        ("reportage.md", 1),
+        ("annual_report_2024.txt", 2),
+        (r"node_modules\pkg\report.txt", 0),
+    ] {
+        let f = fs::File::options()
+            .write(true)
+            .open(root.join(file))
+            .unwrap();
+        f.set_modified(age(days)).unwrap();
+    }
+    let index = build(&root);
+
+    let mut query = Query::new("");
+    query.order = Order::Newest;
+    let files = index.search_where(&query, None, |h| !h.is_dir);
+    assert_eq!(
+        files.len(),
+        6,
+        "an empty query matches everything: {files:?}"
+    );
+    assert!(files.iter().all(|h| h.score == 0.0));
+    let newest = position(&files, "reportage.md");
+    let middle = position(&files, "annual_report_2024.txt");
+    let noisy = position(&files, r"node_modules\pkg\report.txt");
+    assert!(newest < middle, "{files:?}");
+    assert!(
+        middle < noisy,
+        "a fresh file in node_modules counts as older"
+    );
+
+    assert!(
+        index.search(&Query::new("")).is_empty(),
+        "relevance needs words"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn history_decays_and_persists() {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
