@@ -19,6 +19,10 @@
   `start_menu_roots`), packaged Microsoft Store apps (`packaged_apps`), both together
   (`installed_apps`) and ranked search over them (`search_apps`).
 - Recently opened files from the Windows Recent folder (`recent_files`, `recent_in`).
+- `Order::Newest`: most recently modified first. Entries in system, cache and build
+  folders, hidden folders and dot files count as older by a month per marker, so tool
+  state does not push documents out. In this order an empty query matches every entry.
+- `Hit::recency`: the sort key of `Order::Newest`, for merging several such searches.
 
 ### Changed
 
